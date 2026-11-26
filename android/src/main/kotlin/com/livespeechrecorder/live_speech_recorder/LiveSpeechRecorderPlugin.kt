@@ -219,10 +219,7 @@ class LiveSpeechRecorderPlugin : FlutterPlugin, MethodCallHandler {
             recognitionMode = mode,
             sampleRate = sampleRate,
             enablePunctuation = call.argument<Boolean>("enablePunctuation") ?: defaults.enablePunctuation,
-            enableSegmented = call.argument<Boolean>("enableSegmented") ?: defaults.enableSegmented,
-            enableBackgroundRecording = call.argument<Boolean>("enableBackgroundRecording") ?: defaults.enableBackgroundRecording,
-            notificationTitle = call.argument<String>("notificationTitle") ?: defaults.notificationTitle,
-            notificationText = call.argument<String>("notificationText") ?: defaults.notificationText
+            enableSegmented = call.argument<Boolean>("enableSegmented") ?: defaults.enableSegmented
         )
 
         existing?.release {}

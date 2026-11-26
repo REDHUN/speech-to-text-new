@@ -72,18 +72,12 @@ class LiveSpeechRecorder {
   /// [recognitionMode]: offlineOnly, onlineAllowed, or automatic.
   /// [enablePunctuation]: Adds sentence punctuation when the recognizer gave none.
   /// [enableSegmented]: Keeps one recognition session open for the whole recording.
-  /// [enableBackgroundRecording]: Runs a foreground service with a notification
-  /// so that recording continues when the app is in the background.
-  /// [notificationTitle] and [notificationText]: Content of that notification.
   Future<bool> initialize({
     String language = 'en-IN',
     int sampleRate = 16000,
     RecognitionMode recognitionMode = RecognitionMode.automatic,
     bool enablePunctuation = true,
     bool enableSegmented = true,
-    bool enableBackgroundRecording = true,
-    String notificationTitle = 'Recording audio',
-    String notificationText = 'Microphone is in use',
   }) {
     return _platform.initialize(
       language: language,
@@ -91,9 +85,6 @@ class LiveSpeechRecorder {
       recognitionMode: recognitionMode,
       enablePunctuation: enablePunctuation,
       enableSegmented: enableSegmented,
-      enableBackgroundRecording: enableBackgroundRecording,
-      notificationTitle: notificationTitle,
-      notificationText: notificationText,
     );
   }
 

@@ -5,10 +5,7 @@ data class RecognitionConfig(
     val recognitionMode: String = MODE_AUTOMATIC,
     val sampleRate: Int = 16000,
     val enablePunctuation: Boolean = true,
-    val enableSegmented: Boolean = true,
-    val enableBackgroundRecording: Boolean = true,
-    val notificationTitle: String = "Recording audio",
-    val notificationText: String = "Microphone is in use"
+    val enableSegmented: Boolean = true
 ) {
     companion object {
         const val MODE_OFFLINE_ONLY = "offlineOnly"

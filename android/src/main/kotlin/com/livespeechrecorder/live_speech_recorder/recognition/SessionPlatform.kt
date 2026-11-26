@@ -1,14 +1,12 @@
 package com.livespeechrecorder.live_speech_recorder.recognition
 
 import android.Manifest
-import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.speech.SpeechRecognizer
-import com.livespeechrecorder.live_speech_recorder.RecordingForegroundService
 import com.livespeechrecorder.live_speech_recorder.audio.AudioCaptureManager
 import com.livespeechrecorder.live_speech_recorder.audio.BluetoothMicRouter
 import com.livespeechrecorder.live_speech_recorder.audio.PcmAudioDistributor
@@ -31,8 +29,6 @@ interface SessionPlatform {
     fun runInBackground(task: () -> Unit)
 
     fun hasRecordPermission(): Boolean
-    fun startForegroundNotice(title: String, text: String): Boolean
-    fun stopForegroundNotice()
     fun createCapture(sampleRate: Int, distributor: PcmAudioDistributor): PcmCaptureSource
 
     /** @return null when live transcription is not possible on this device. */
@@ -46,8 +42,6 @@ class AndroidSessionPlatform(private val context: Context) : SessionPlatform {
     private val backgroundExecutor = ThreadPoolExecutor(
         0, 1, 30L, TimeUnit.SECONDS, LinkedBlockingQueue()
     ) { task -> Thread(task, "LiveSpeechSession").apply { isDaemon = true } }
-
-    private var foregroundNoticeActive = false
 
     override fun runOnMain(task: () -> Unit) {
         mainHandler.post(task)
@@ -65,27 +59,6 @@ class AndroidSessionPlatform(private val context: Context) : SessionPlatform {
 
     override fun hasRecordPermission(): Boolean =
         context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-
-    override fun startForegroundNotice(title: String, text: String): Boolean {
-        // Android only allows a microphone service to start while the app is visible.
-        val processState = ActivityManager.RunningAppProcessInfo()
-        ActivityManager.getMyMemoryState(processState)
-        if (processState.importance > ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE) return false
-
-        return try {
-            RecordingForegroundService.start(context, title, text)
-            foregroundNoticeActive = true
-            true
-        } catch (e: RuntimeException) {
-            false
-        }
-    }
-
-    override fun stopForegroundNotice() {
-        if (!foregroundNoticeActive) return
-        foregroundNoticeActive = false
-        RecordingForegroundService.stop(context)
-    }
 
     override fun createCapture(sampleRate: Int, distributor: PcmAudioDistributor): PcmCaptureSource =
         AudioCaptureManager(sampleRate, distributor, BluetoothMicRouter(context))

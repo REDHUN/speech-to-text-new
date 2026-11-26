@@ -28,9 +28,6 @@ class MockLiveSpeechRecorderPlatform
     RecognitionMode recognitionMode = RecognitionMode.automatic,
     bool enablePunctuation = true,
     bool enableSegmented = true,
-    bool enableBackgroundRecording = true,
-    String notificationTitle = 'Recording audio',
-    String notificationText = 'Microphone is in use',
   }) =>
       Future.value(true);
 

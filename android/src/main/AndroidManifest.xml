@@ -6,21 +6,10 @@
     <!-- Lets capture bring up a Bluetooth headset's voice link so its microphone is used -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
-    <!-- Keeps microphone capture alive while the app is in the background -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-
     <!-- Lets the plugin find and bind Android speech recognition services -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
-
-    <application>
-        <service
-            android:name="com.livespeechrecorder.live_speech_recorder.RecordingForegroundService"
-            android:exported="false"
-            android:foregroundServiceType="microphone" />
-    </application>
 </manifest>

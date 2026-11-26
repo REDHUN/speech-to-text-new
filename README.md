@@ -51,7 +51,6 @@ Traditional speech-to-text solutions on Android attempt to open an independent m
 
 - **Simultaneous Capture**: Record standard lossless 16 kHz Mono WAV audio while transcribing speech in real-time from the same microphone.
 - **Continuous Long-Form Speech**: Keeps one recognition session open where supported, and restarts with backoff when needed, without interrupting WAV recording.
-- **Background Recording**: A microphone foreground service keeps capture running when the app leaves the screen.
 - **Crash-Tolerant Files**: WAV headers are refreshed during recording, and `listRecordings()` repairs interrupted files.
 - **Boundary Deduplication**: Removes words repeated when audio is replayed into a restarted session.
 - **Conservative English Formatting**:
@@ -102,13 +101,7 @@ flutter pub get
 
 ### 1. Permissions (`AndroidManifest.xml`)
 
-The plugin adds `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` (used to switch to a Bluetooth headset microphone), the microphone foreground service permissions, and the speech service query automatically. To show the background recording notification, add this to `android/app/src/main/AndroidManifest.xml` and request the permission at runtime:
-
-```xml
-<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-```
-
-Apps published on Google Play must declare their microphone foreground service use in Play Console. To opt out, pass `enableBackgroundRecording: false` to `initialize()`. Android then silences the microphone while the app is in the background, and the plugin reports `MIC_SILENCED`.
+The plugin adds `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` (used to switch to a Bluetooth headset microphone), and the speech service query automatically. It uses no foreground service, so there is nothing to declare in Play Console for it.
 
 ### 2. Android SDK Requirements
 
@@ -454,7 +447,7 @@ class _SpeechRecorderScreenState extends State<SpeechRecorderScreen> {
 | Method | Return Type | Description |
 | :--- | :--- | :--- |
 | `checkCapabilities()` | `Future<RecognitionCapability>` | Inspects device support for SpeechRecognizer, audio source injection, and offline speech recognition. |
-| `initialize({...})` | `Future<bool>` | Configures language, sample rate, recognition mode, punctuation, segmentation, and background recording. Throws during a recording. |
+| `initialize({...})` | `Future<bool>` | Configures language, sample rate, recognition mode, punctuation, and segmentation. Throws during a recording. |
 | `start({String? outputPath})` | `Future<String>` | Opens the microphone, begins the WAV file and transcription, and returns the WAV path. Throws if capture cannot start. |
 | `pause()` | `Future<bool>` | Pauses recording and closes the microphone. Returns `false` if not recording. |
 | `resume()` | `Future<bool>` | Reopens the microphone and continues. Returns `false` if not paused. |
@@ -540,8 +533,8 @@ When testing on an Android Virtual Device (AVD):
 ### 4. Handling Missing Permissions
 If microphone permission has not been granted, `start()` throws `SpeechRecorderException` with code `PERMISSION_DENIED`. Always request permission with `permission_handler` first.
 
-### 5. Start Recording While the App Is Visible
-Android only allows the microphone foreground service to start from the foreground. If it cannot start, recording continues and `BACKGROUND_RECORDING_UNAVAILABLE` is reported.
+### 5. Recording Only Captures While the App Is Visible
+Android silences the microphone while the app is in the background or the screen is locked. Recording continues, but the file contains silence until the app returns, and `MIC_SILENCED` and then `MIC_RESTORED` are reported. Pause on `MIC_SILENCED` to keep that silence out of the file. Phone calls silence the microphone the same way.
 
 ### 6. Bluetooth Headsets
 When a Bluetooth headset is connected, the recorder uses its microphone instead of the phone's. A headset that connects or disconnects during a recording is followed, and `AUDIO_ROUTE_CHANGED` is reported. While recording, the headset switches to its call (hands-free) mode, so its audio quality drops and media playback through it pauses. It returns to normal when the recording stops or pauses. If the headset microphone cannot be activated, for example during a phone call, recording uses the phone's microphone and `BLUETOOTH_MIC_UNAVAILABLE` is reported.

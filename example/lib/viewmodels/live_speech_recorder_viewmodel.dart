@@ -190,8 +190,6 @@ class LiveSpeechRecorderViewModel extends ChangeNotifier {
         _errorMessage = 'Microphone permission was denied. Please grant microphone access to record audio.';
         return;
       }
-      // Without this, the background recording notification stays hidden.
-      await Permission.notification.request();
 
       _clearSession();
       await _recorder.initialize(
@@ -200,8 +198,6 @@ class LiveSpeechRecorderViewModel extends ChangeNotifier {
         recognitionMode: _selectedMode,
         enablePunctuation: true,
         enableSegmented: true,
-        notificationTitle: 'Live Speech Recorder',
-        notificationText: 'Recording your answer',
       );
       await _recorder.start();
     } on SpeechRecorderException catch (e) {

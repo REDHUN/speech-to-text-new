@@ -73,7 +73,6 @@ class RecognitionSessionManagerTest {
         val queue = ConcurrentLinkedQueue<() -> Unit>()
         val delayed = mutableListOf<Delayed>()
         var now = 0L
-        var foregroundActive = false
 
         override fun runOnMain(task: () -> Unit) {
             queue.add(task)
@@ -90,15 +89,6 @@ class RecognitionSessionManagerTest {
         }
 
         override fun hasRecordPermission() = permissionGranted
-
-        override fun startForegroundNotice(title: String, text: String): Boolean {
-            foregroundActive = true
-            return true
-        }
-
-        override fun stopForegroundNotice() {
-            foregroundActive = false
-        }
 
         override fun createCapture(sampleRate: Int, distributor: PcmAudioDistributor) =
             FakeCapture(distributor).also { capture = it }
@@ -182,7 +172,6 @@ class RecognitionSessionManagerTest {
         assertFalse(manager.isActive)
         assertEquals("IDLE", manager.wireState)
         assertFalse(states.contains("RECORDING"))
-        assertFalse(platform.foregroundActive)
         assertTrue(file.exists(), "A failed start must not touch an existing file")
         assertTrue(backend!!.released)
     }
@@ -234,7 +223,6 @@ class RecognitionSessionManagerTest {
         assertNull(first.failureCode)
         assertEquals(first, stopRecording())
         assertFalse(capture!!.isOpen)
-        assertFalse(platform.foregroundActive)
     }
 
     @Test

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- Background recording is removed. The plugin no longer runs a microphone foreground service or adds the `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MICROPHONE` permissions, so apps no longer need to declare foreground service use in Play Console. While the app is in the background, Android silences the microphone and the plugin reports `MIC_SILENCED`.
+- `initialize()` no longer accepts `enableBackgroundRecording`, `notificationTitle` or `notificationText`. Remove these arguments from your calls.
+- The `BACKGROUND_RECORDING_UNAVAILABLE` warning is no longer reported.
+- The `POST_NOTIFICATIONS` permission is no longer needed for this plugin.
+
+### Changes
+
 - A connected Bluetooth headset's microphone is now used for recording and transcription. Previously the phone's built-in microphone was always used. Headsets that connect or disconnect mid-recording are followed, and `BLUETOOTH_MIC_UNAVAILABLE` is reported when the headset microphone cannot be activated.
 - The plugin adds the `MODIFY_AUDIO_SETTINGS` permission, which Android grants automatically.
 
