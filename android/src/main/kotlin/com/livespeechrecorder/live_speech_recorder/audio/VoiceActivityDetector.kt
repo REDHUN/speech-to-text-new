@@ -33,12 +33,17 @@ class VoiceActivityDetector(
     @Volatile private var silenceStartTimeMs = NOT_SET
     @Volatile private var totalProcessedMs = 0L
 
+    /** Total length of audio judged to be speech since [reset]. Safe to read from any thread. */
+    @Volatile var totalSpeechMs = 0L
+        private set
+
     override fun onPcmAudio(buffer: ByteArray, readSize: Int) {
         val evenSize = readSize and -2
         if (evenSize < 2) return
 
         val frameStartMs = totalProcessedMs
-        totalProcessedMs = frameStartMs + (evenSize.toLong() * 1000L) / (sampleRate * 2)
+        val frameMs = (evenSize.toLong() * 1000L) / (sampleRate * 2)
+        totalProcessedMs = frameStartMs + frameMs
 
         val energy = calculateRms(buffer, evenSize)
 
@@ -52,6 +57,7 @@ class VoiceActivityDetector(
         } else {
             handleSilenceFrame(frameStartMs)
         }
+        if (isSpeechActive) totalSpeechMs += frameMs
     }
 
     private fun handleSpeechFrame(frameStartMs: Long) {
@@ -94,6 +100,7 @@ class VoiceActivityDetector(
         speechStartTimeMs = NOT_SET
         silenceStartTimeMs = NOT_SET
         totalProcessedMs = 0L
+        totalSpeechMs = 0L
         energyThreshold = initialEnergyThreshold
         noiseFloor = INITIAL_NOISE_FLOOR
     }

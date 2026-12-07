@@ -35,6 +35,17 @@ class RecognitionSessionManagerTest {
         }
 
         fun feed(bytes: Int) = distributor.dispatch(ByteArray(bytes), bytes)
+
+        /** Feeds loud audio that the voice activity detector treats as speech, 100 ms at a time. */
+        fun feedSpeech(durationMs: Long) {
+            val chunk = ByteArray(3200)
+            for (sample in 0 until chunk.size / 2) {
+                val value = if (sample % 2 == 0) 16_000 else -16_000
+                chunk[sample * 2] = value.toByte()
+                chunk[sample * 2 + 1] = (value shr 8).toByte()
+            }
+            repeat((durationMs / 100).toInt()) { distributor.dispatch(chunk, chunk.size) }
+        }
     }
 
     private class FakeBackend : SpeechRecognitionBackend {
@@ -427,6 +438,51 @@ class RecognitionSessionManagerTest {
         assertEquals(1, backend!!.sessionStarts)
         assertEquals("RECORDING", manager.wireState)
         assertFalse(errors.single().third)
+    }
+
+    @Test
+    fun sessionThatStopsProducingTextDuringSpeechIsRestarted() {
+        startRecording()
+        capture!!.feedSpeech(9_000)
+        settle()
+        advance(250)
+
+        assertEquals(2, backend!!.sessionStarts)
+        assertTrue(errors.isEmpty())
+        assertEquals("RECORDING", manager.wireState)
+    }
+
+    @Test
+    fun shortUnansweredSpeechDoesNotRestartTheSession() {
+        startRecording()
+        capture!!.feedSpeech(7_000)
+        settle()
+        advance(250)
+
+        assertEquals(1, backend!!.sessionStarts)
+    }
+
+    @Test
+    fun sessionThatKeepsProducingTextIsNotRestarted() {
+        startRecording()
+        capture!!.feedSpeech(5_000)
+        backend!!.listener!!.onPartialResult("still listening")
+        capture!!.feedSpeech(5_000)
+        settle()
+        advance(250)
+
+        assertEquals(1, backend!!.sessionStarts)
+    }
+
+    @Test
+    fun stallCheckDoesNotRetryUnrecoverableFailure() {
+        startRecording()
+        backend!!.listener!!.onError(BackendFailure("AUDIO_INJECTION_UNSUPPORTED", "no", isRecoverable = false))
+        capture!!.feedSpeech(9_000)
+        settle()
+        advance(250)
+
+        assertEquals(1, backend!!.sessionStarts)
     }
 
     @Test

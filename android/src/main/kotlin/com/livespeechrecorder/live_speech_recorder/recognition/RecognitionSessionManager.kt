@@ -96,6 +96,12 @@ class RecognitionSessionManager(
     private var recognitionGeneration = 0
     private var restartFailures = 0
     private var lastReportedFailureCode: String? = null
+
+    /** True after a failure that a new session cannot fix, so the stall check leaves it alone. */
+    private var recognitionHalted = false
+
+    /** The detector's speech total when the recognizer last produced text or a session began. */
+    private var speechMsAtLastRecognition = 0L
     private var isFinalizing = false
     private var released = false
 
@@ -435,6 +441,8 @@ class RecognitionSessionManager(
     private fun startRecognitionSession() {
         val activeBackend = backend ?: return
         recognitionGeneration++
+        recognitionHalted = false
+        speechMsAtLastRecognition = vad.totalSpeechMs
         promotePartial()
         accumulator.setSessionStartTime(positionMs())
 
@@ -517,7 +525,9 @@ class RecognitionSessionManager(
                 lastReportedFailureCode = failure.code
                 onError?.invoke(failure.code, failure.message, false)
             }
-            if (failure.isRecoverable && state == State.RECORDING) {
+            if (!failure.isRecoverable) {
+                recognitionHalted = true
+            } else if (state == State.RECORDING) {
                 scheduleRestart(afterFailure = !failure.isRoutine)
             }
         }
@@ -530,6 +540,21 @@ class RecognitionSessionManager(
     private fun markRecognitionHealthy() {
         restartFailures = 0
         lastReportedFailureCode = null
+        speechMsAtLastRecognition = vad.totalSpeechMs
+    }
+
+    /**
+     * Restarts a session that has heard a long stretch of speech without producing any text.
+     *
+     * Some services, online ones especially, stop delivering results partway through a session
+     * while still reading audio and never report an error. Without this check, transcription
+     * would stay silent for the rest of the recording.
+     */
+    private fun restartIfRecognitionStalled() {
+        if (backend == null || recognitionHalted || cancelRestart != null) return
+        if (vad.totalSpeechMs - speechMsAtLastRecognition >= UNANSWERED_SPEECH_LIMIT_MS) {
+            startRecognitionSession()
+        }
     }
 
     private fun scheduleRestart(afterFailure: Boolean) {
@@ -598,7 +623,10 @@ class RecognitionSessionManager(
         emitDuration()
         cancelDurationTick = platform.runOnMainDelayed(DURATION_INTERVAL_MS) {
             cancelDurationTick = null
-            if (state == State.RECORDING) scheduleDurationTick()
+            if (state == State.RECORDING) {
+                restartIfRecognitionStalled()
+                scheduleDurationTick()
+            }
         }
     }
 
@@ -638,5 +666,6 @@ class RecognitionSessionManager(
         const val MAX_RESTART_DELAY_MS = 10_000L
         const val MAX_BACKOFF_SHIFT = 6
         const val FINAL_RESULT_TIMEOUT_MS = 2_000L
+        const val UNANSWERED_SPEECH_LIMIT_MS = 8_000L
     }
 }

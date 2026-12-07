@@ -41,6 +41,9 @@ class AndroidSpeechRecognizerBackend(
 
         /** Audio to send ahead of live audio. Written by the audio thread, never the main thread. */
         val pendingReplay = AtomicReference<ByteArray?>(null)
+
+        /** Bytes the reader has accepted. Used only by the audio thread. */
+        var bytesWritten = 0L
         var readEndClosed = false
         var writeEndClosed = false
 
@@ -79,6 +82,13 @@ class AndroidSpeechRecognizerBackend(
 
     @Volatile private var pipe: AudioPipe? = null
     @Volatile private var isAcceptingAudio = false
+
+    /**
+     * Set once the service has shown that it reads the shared audio. After that, a stalled
+     * pipe means one session hung (online services do this), so it is restarted instead of
+     * being reported as unsupported.
+     */
+    @Volatile private var readsInjectedAudio = false
 
     override fun initialize(listener: BackendListener) {
         this.listener = listener
@@ -244,13 +254,13 @@ class AndroidSpeechRecognizerBackend(
             try {
                 if (Os.poll(arrayOf(pollFd), POLL_TIMEOUT_MS) == 0) {
                     if (SystemClock.elapsedRealtime() - lastProgressAt >= STALL_TIMEOUT_MS) {
-                        reportPipeProblem(target, stalled = true)
+                        reportPipeProblem(target, PipeProblem.STALLED)
                         return
                     }
                     continue
                 }
                 if (pollFd.revents.toInt() and errorEvents != 0) {
-                    reportPipeProblem(target, stalled = false)
+                    reportPipeProblem(target, PipeProblem.DISCONNECTED)
                     return
                 }
                 val written = synchronized(target.lock) {
@@ -260,9 +270,12 @@ class AndroidSpeechRecognizerBackend(
                 position += written
                 remaining -= written
                 lastProgressAt = SystemClock.elapsedRealtime()
+                target.bytesWritten += written
+                // More than a pipe holds has gone in, so the service has been reading it.
+                if (target.bytesWritten > PROVEN_READER_BYTES) readsInjectedAudio = true
             } catch (e: ErrnoException) {
                 if (e.errno == OsConstants.EINTR) continue
-                reportPipeProblem(target, stalled = false)
+                reportPipeProblem(target, PipeProblem.DISCONNECTED)
                 return
             } catch (e: IOException) {
                 return
@@ -270,17 +283,28 @@ class AndroidSpeechRecognizerBackend(
         }
     }
 
-    private fun reportPipeProblem(target: AudioPipe, stalled: Boolean) {
+    private enum class PipeProblem { STALLED, DISCONNECTED }
+
+    private fun reportPipeProblem(target: AudioPipe, problem: PipeProblem) {
         mainHandler.post {
             if (pipe !== target || !isAcceptingAudio) return@post
-            val failure = if (stalled) {
-                BackendFailure(
-                    "AUDIO_INJECTION_UNSUPPORTED",
-                    "The speech recognition service is not reading the shared audio stream.",
-                    isRecoverable = false
-                )
-            } else {
-                BackendFailure("RECOGNIZER_DISCONNECTED", "The speech recognition service stopped reading audio.", isRecoverable = true)
+            val failure = when {
+                problem == PipeProblem.DISCONNECTED ->
+                    BackendFailure("RECOGNIZER_DISCONNECTED", "The speech recognition service stopped reading audio.", isRecoverable = true)
+                readsInjectedAudio ->
+                    // This session hung without ending. A new one picks up where it stopped.
+                    BackendFailure(
+                        "RECOGNIZER_STALLED",
+                        "The speech recognition session stopped responding.",
+                        isRecoverable = true,
+                        isRoutine = true
+                    )
+                else ->
+                    BackendFailure(
+                        "AUDIO_INJECTION_UNSUPPORTED",
+                        "The speech recognition service is not reading the shared audio stream.",
+                        isRecoverable = false
+                    )
             }
             generation++
             teardownSession()
@@ -358,17 +382,23 @@ class AndroidSpeechRecognizerBackend(
         override fun onResults(results: Bundle?) {
             if (!isCurrent) return
             endSession()
-            listener?.onSessionCompleted(firstResult(results), firstConfidence(results))
+            val text = firstResult(results)
+            if (!text.isNullOrBlank()) readsInjectedAudio = true
+            listener?.onSessionCompleted(text, firstConfidence(results))
         }
 
         override fun onPartialResults(partialResults: Bundle?) {
             if (!isCurrent) return
-            firstResult(partialResults)?.takeIf { it.isNotBlank() }?.let { listener?.onPartialResult(it) }
+            firstResult(partialResults)?.takeIf { it.isNotBlank() }?.let {
+                readsInjectedAudio = true
+                listener?.onPartialResult(it)
+            }
         }
 
         override fun onSegmentResults(segmentResults: Bundle) {
             if (!isCurrent) return
             firstResult(segmentResults)?.takeIf { it.isNotBlank() }?.let {
+                readsInjectedAudio = true
                 listener?.onSegmentResult(it, firstConfidence(segmentResults))
             }
         }
@@ -439,5 +469,8 @@ class AndroidSpeechRecognizerBackend(
         const val POLL_TIMEOUT_MS = 100
         const val PIPE_ATOMIC_BYTES = 4096
         const val STALL_TIMEOUT_MS = 8_000L
+
+        /** Four times the default 64 KiB pipe buffer: only a reading service can accept this much. */
+        const val PROVEN_READER_BYTES = 256L * 1024
     }
 }

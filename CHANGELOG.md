@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased
+## 2.0.1
 
 - A connected Bluetooth headset's microphone is now used for recording and transcription. Previously the phone's built-in microphone was always used. Headsets that connect or disconnect mid-recording are followed, and `BLUETOOTH_MIC_UNAVAILABLE` is reported when the headset microphone cannot be activated.
 - The plugin adds the `MODIFY_AUDIO_SETTINGS` permission, which Android grants automatically.
+- Fixed live transcription stopping partway through a recording while audio kept recording, mostly with online recognition. A session that stops reading audio after it has worked is now restarted instead of being reported as `AUDIO_INJECTION_UNSUPPORTED`. A session that hears about 8 seconds of speech without returning any text is also restarted.
 
 ## 2.0.0
 

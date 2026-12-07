@@ -43,7 +43,7 @@ Traditional speech-to-text solutions on Android attempt to open an independent m
 
 - **Isolated Paths**: Capture, disk writes and recognition each run on their own threads, so a slow recognizer cannot delay the recording. If storage fails or cannot keep up, the recording ends with a fatal error and keeps its audio.
 - **Audio Source Injection**: On Android 13+, PCM is piped into Android's `SpeechRecognizer` using `RecognizerIntent.EXTRA_AUDIO_SOURCE`.
-- **Injection Check**: Some recognition services may ignore injected audio. If one stops reading it, the plugin ends that recognition session and reports `AUDIO_INJECTION_UNSUPPORTED`. Audio recording continues.
+- **Injection Check**: Some recognition services may ignore injected audio. If one never reads it, the plugin ends that recognition session and reports `AUDIO_INJECTION_UNSUPPORTED`. Audio recording continues. A service that has been reading audio and then stops, or stops returning text while you speak, is restarted without an error.
 
 ---
 
