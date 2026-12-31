@@ -169,12 +169,6 @@ class RecognitionSessionManager(
         accumulator.reset()
         clearReplayBuffer()
 
-        if (config.enableBackgroundRecording &&
-            !platform.startForegroundNotice(config.notificationTitle, config.notificationText)
-        ) {
-            reportWarning("BACKGROUND_RECORDING_UNAVAILABLE", "Recording may be silenced if the app leaves the foreground.")
-        }
-
         val newSink = WavRecordingSink(WavFileWriter(file, config.sampleRate)) { code, message ->
             platform.runOnMain { failRecording(code, message) }
         }
@@ -225,7 +219,6 @@ class RecognitionSessionManager(
         if (failure != null) {
             detachAudio()
             releaseBackend()
-            platform.stopForegroundNotice()
             capture = null
             sink = null
             outputFile = null
@@ -355,7 +348,6 @@ class RecognitionSessionManager(
             failureCode = failureCode
         )
         lastSummary = summary
-        platform.stopForegroundNotice()
         dispatchTranscription(isFinal = true)
         onDurationUpdate?.invoke(durationMs)
         setState(if (failureCode == null) State.STOPPED else State.FAILED)
@@ -392,7 +384,6 @@ class RecognitionSessionManager(
                 outputFile = null
                 lastSummary = null
                 accumulator.reset()
-                platform.stopForegroundNotice()
                 dispatchTranscription(isFinal = false, isReset = true)
                 setState(State.IDLE)
                 onResult(true)

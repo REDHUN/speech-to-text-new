@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.0.0
+
+### Breaking changes
+
+- Removed background recording. The microphone foreground service, its `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_MICROPHONE` permissions, and the `BACKGROUND_RECORDING_UNAVAILABLE` warning are gone. Android silences the microphone while the app is in the background, and `MIC_SILENCED` is reported.
+- `initialize()` no longer accepts `enableBackgroundRecording`, `notificationTitle`, or `notificationText`.
+
 ## 2.0.1
 
 - A connected Bluetooth headset's microphone is now used for recording and transcription. Previously the phone's built-in microphone was always used. Headsets that connect or disconnect mid-recording are followed, and `BLUETOOTH_MIC_UNAVAILABLE` is reported when the headset microphone cannot be activated.

@@ -39,9 +39,6 @@ abstract class LiveSpeechRecorderPlatform extends PlatformInterface {
     RecognitionMode recognitionMode = RecognitionMode.automatic,
     bool enablePunctuation = true,
     bool enableSegmented = true,
-    bool enableBackgroundRecording = true,
-    String notificationTitle = 'Recording audio',
-    String notificationText = 'Microphone is in use',
   }) {
     throw UnimplementedError('initialize() has not been implemented.');
   }

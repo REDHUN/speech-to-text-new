@@ -130,9 +130,6 @@ class MethodChannelLiveSpeechRecorder extends LiveSpeechRecorderPlatform {
     RecognitionMode recognitionMode = RecognitionMode.automatic,
     bool enablePunctuation = true,
     bool enableSegmented = true,
-    bool enableBackgroundRecording = true,
-    String notificationTitle = 'Recording audio',
-    String notificationText = 'Microphone is in use',
   }) {
     return _invokeBool('initialize', {
       'language': language,
@@ -140,9 +137,6 @@ class MethodChannelLiveSpeechRecorder extends LiveSpeechRecorderPlatform {
       'recognitionMode': recognitionMode.toWireString(),
       'enablePunctuation': enablePunctuation,
       'enableSegmented': enableSegmented,
-      'enableBackgroundRecording': enableBackgroundRecording,
-      'notificationTitle': notificationTitle,
-      'notificationText': notificationText,
     });
   }
 

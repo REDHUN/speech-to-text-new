@@ -1,6 +1,6 @@
 name: live_speech_recorder
 description: "Production-ready Android speech-to-text and simultaneous single-microphone audio recording Flutter plugin with intelligent formatting, offline ASR, and playback."
-version: 2.0.1
+version: 3.0.0
 homepage: https://github.com/livespeechrecorder/live_speech_recorder
 repository: https://github.com/livespeechrecorder/live_speech_recorder
 issue_tracker: https://github.com/livespeechrecorder/live_speech_recorder/issues
